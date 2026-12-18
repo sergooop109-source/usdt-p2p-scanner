@@ -1,0 +1,170 @@
+
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>USDT Arbitrage Scanner</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090d16;color:#edf2fa;font-family:Arial,sans-serif;padding:18px}
+header{display:flex;justify-content:space-between;align-items:center;margin:12px 0 24px}
+h1{font-size:22px;margin:0}
+small,.muted{color:#8995a8}
+.panel{background:#131b29;border:1px solid #263349;border-radius:14px;padding:15px;margin:12px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.metric{font-size:23px;font-weight:bold;color:#21d69a;margin-top:8px}
+label{display:block;font-size:12px;color:#9ba9bc;margin:12px 0 5px}
+input,select{width:100%;padding:12px;border:1px solid #34435a;border-radius:9px;background:#0c1421;color:white;font-size:16px}
+button{background:#176bdf;color:white;border:0;border-radius:9px;padding:13px;font-weight:bold;font-size:14px;width:100%;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{text-align:left;padding:11px 5px;border-bottom:1px solid #293448}
+th{color:#8995a8}
+.green{color:#21d69a}
+.status{font-size:12px;color:#e5b85c}
+</style>
+</head>
+<body>
+<header>
+ <div>
+  <h1>₮ USDT SCANNER</h1>
+  <small>P2P ARBITRAGE TERMINAL</small>
+ </div>
+ <span class="status" id="status">● API OFFLINE</span>
+</header>
+
+<div class="grid">
+ <div class="panel">
+  <small>Найкраща купівля</small>
+  <div class="metric" id="bestBuy">—</div>
+  <small id="buyExchange">Очікуємо дані</small>
+ </div>
+ <div class="panel">
+  <small>Найкращий продаж</small>
+  <div class="metric" id="bestSell">—</div>
+  <small id="sellExchange">Очікуємо дані</small>
+ </div>
+</div>
+
+<div class="panel">
+ <h3>⚙️ Налаштування пошуку</h3>
+ <label>Сума в гривнях</label>
+ <input id="amount" type="number" value="8000">
+ <label>Банк</label>
+ <select id="bank">
+  <option value="">Усі банки</option>
+  <option>Monobank</option>
+  <option>PrivatBank</option>
+  <option>Raiffeisen</option>
+  <option>PUMB</option>
+  <option>Sense Bank</option>
+  <option>Globus</option>
+ </select>
+ <label>Біржа</label>
+ <select id="exchange">
+  <option value="all">Усі біржі</option>
+  <option>Binance</option>
+  <option>Bybit</option>
+  <option>OKX</option>
+  <option>MEXC</option>
+  <option>BingX</option>
+  <option>WEEX</option>
+ </select>
+ <button onclick="scan()">🔎 Сканувати P2P</button>
+ <p class="muted" id="message">Очікується підключення сервера.</p>
+</div>
+
+<div class="panel">
+ <h3>📊 Пропозиції купівлі</h3>
+ <div style="overflow-x:auto">
+ <table>
+  <thead><tr><th>Біржа</th><th>Курс</th><th>Ліміт</th><th>Банк</th></tr></thead>
+  <tbody id="buyRows"><tr><td colspan="4">Дані ще не завантажені</td></tr></tbody>
+ </table>
+ </div>
+</div>
+
+<div class="panel">
+ <h3>📊 Пропозиції продажу</h3>
+ <div style="overflow-x:auto">
+ <table>
+  <thead><tr><th>Біржа</th><th>Курс</th><th>Ліміт</th><th>Банк</th></tr></thead>
+  <tbody id="sellRows"><tr><td colspan="4">Дані ще не завантажені</td></tr></tbody>
+ </table>
+ </div>
+</div>
+
+<div class="panel">
+ <h3>🧮 Калькулятор прибутку</h3>
+ <label>Курс купівлі</label>
+ <input id="buyRate" type="number" step="0.01" value="45.40">
+ <label>Курс продажу</label>
+ <input id="sellRate" type="number" step="0.01" value="46.10">
+ <label>Комісії та інші витрати, грн</label>
+ <input id="fees" type="number" value="0">
+ <button onclick="calculate()">Розрахувати прибуток</button>
+ <div class="metric" id="profit">0.00 ₴</div>
+ <small id="roi">ROI: 0%</small>
+</div>
+
+<footer class="muted" style="text-align:center;padding:20px;font-size:11px">
+ USDT SCANNER • UKRAINE • V1.0
+ <br>Курси мають підтверджуватися реальними оголошеннями бірж.
+</footer>
+
+<script>
+async function scan(){
+ const status=document.getElementById('status');
+ const message=document.getElementById('message');
+ status.textContent='● ЗАПИТ...';
+ message.textContent='Звертаємося до сервера...';
+ try{
+  const response=await fetch('/api/p2p',{
+   method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({
+    amount:Number(document.getElementById('amount').value),
+    bank:document.getElementById('bank').value,
+    exchange:document.getElementById('exchange').value
+   })
+  });
+  if(!response.ok)throw new Error('Сервер повернув помилку '+response.status);
+  const data=await response.json();
+  if(!data.success)throw new Error(data.error||'Помилка отримання даних');
+  const offers=data.offers||[];
+  const buys=offers.filter(x=>x.side==='buy').sort((a,b)=>a.price-b.price);
+  const sells=offers.filter(x=>x.side==='sell').sort((a,b)=>b.price-a.price);
+  render('buyRows',buys);
+  render('sellRows',sells);
+  document.getElementById('bestBuy').textContent=buys[0]?buys[0].price+' ₴':'—';
+  document.getElementById('buyExchange').textContent=buys[0]?.exchange||'Немає даних';
+  document.getElementById('bestSell').textContent=sells[0]?sells[0].price+' ₴':'—';
+  document.getElementById('sellExchange').textContent=sells[0]?.exchange||'Немає даних';
+  status.textContent='● API ONLINE';
+  message.textContent='Отримано пропозицій: '+offers.length;
+ }catch(e){
+  status.textContent='● API OFFLINE';
+  message.textContent=e.message+'. Сервер ще не налаштований.';
+ }
+}
+function render(id,items){
+ document.getElementById(id).innerHTML=items.map(x=>
+ `<tr><td>${escapeHtml(x.exchange)}</td><td class="green">${Number(x.price).toFixed(2)}</td><td>${escapeHtml(x.min||'—')} – ${escapeHtml(x.max||'—')}</td><td>${escapeHtml(x.bank||'—')}</td></tr>`
+ ).join('')||'<tr><td colspan="4">Немає пропозицій</td></tr>';
+}
+function escapeHtml(value){
+ return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function calculate(){
+ const amount=Number(document.getElementById('amount').value)||0;
+ const buy=Number(document.getElementById('buyRate').value)||0;
+ const sell=Number(document.getElementById('sellRate').value)||0;
+ const fees=Number(document.getElementById('fees').value)||0;
+ if(buy<=0){alert('Перевір курс купівлі');return}
+ const result=amount/buy*sell-amount-fees;
+ document.getElementById('profit').textContent=(result>=0?'+':'')+result.toFixed(2)+' ₴';
+ document.getElementById('roi').textContent='ROI: '+(result/amount*100||0).toFixed(2)+'%';
+}
+</script>
+</body>
+</html>
